@@ -1,0 +1,51 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot Studio</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#15171b;color:#e8eaee;font:14px system-ui}
+.bar{display:flex;gap:6px;padding:8px;overflow-x:auto;flex:none}
+button,input,select,textarea{font:inherit;background:#262a31;color:inherit;border:1px solid #3a404a;border-radius:8px;padding:7px 10px}
+button{color:#6cb0ff;white-space:nowrap}
+#wrap{flex:1;overflow:auto;direction:ltr}#canvas{position:relative;width:1600px;height:1600px}
+svg{position:absolute;width:100%;height:100%;pointer-events:none}
+.node{position:absolute;width:160px;background:#262a31;border:1px solid #3a404a;border-radius:10px;padding:8px;direction:rtl;touch-action:none;user-select:none}
+.node.sel{border-color:#6cb0ff}.node button{padding:2px 8px;margin:6px 0 0 4px}
+#panel{max-height:38vh;overflow:auto;padding:8px;background:#1d2025;display:flex;flex-direction:column;gap:6px}
+</style>
+<div class="bar" id="top"></div><div class="bar" id="lib"></div>
+<div id="wrap"><div id="canvas"><svg id="svg"></svg></div></div><div id="panel"></div>
+<script>
+const $=id=>document.getElementById(id), head={'Content-Type':'application/json','X-Init-Data':window.Telegram?.WebApp?.initData||''};
+let G={nodes:[],edges:[]},T={},sel=null,link=null,vars={},timer,z=1,last,undo=[],redo=[];
+const LABEL={command:'دستور (مثل start)',data:'متن دکمه',text:'متن پیام ({name} و {text})',buttons:'دکمه‌ها (با , جدا کنید)',left:'مقدار اول',op:'عملگر',right:'مقدار دوم',url:'آدرس عکس (https)',kind:'نوع پاسخ',name:'نام متغیر',value:'مقدار'};
+const api=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,headers:head,body:b&&JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.detail);return j};
+function el(tag,text,parent,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;parent?.append(e);return e}
+const status=el('span','',null);
+function save(){status.textContent='در حال ذخیره…';clearTimeout(timer);timer=setTimeout(flush,600)}
+async function flush(){clearTimeout(timer);try{const s=JSON.stringify(G);await api('/api/project','PUT',G);if(s!==last){undo.push(last);redo=[];last=s}status.textContent='ذخیره شد ✓'}catch(e){status.textContent=e.message;throw e}}
+function lines(){$('svg').innerHTML='';for(const e of G.edges){const a=G.nodes.find(n=>n.id==e.from),b=G.nodes.find(n=>n.id==e.to),p=document.createElementNS('http://www.w3.org/2000/svg','path');
+const x=a.x+80,y=a.y+75,u=b.x+80,v=b.y;p.setAttribute('d',`M${x} ${y}C${x} ${y+50} ${u} ${v-50} ${u} ${v}`);p.setAttribute('fill','none');p.setAttribute('stroke',e.port=='false'?'#e0707a':'#6cb0ff');p.setAttribute('stroke-width',2);$('svg').append(p)}}
+function draw(){document.querySelectorAll('.node').forEach(e=>e.remove());for(const n of G.nodes){const d=el('div','',$('canvas'));d.className='node'+(n==sel?' sel':'');d.style.left=n.x+'px';d.style.top=n.y+'px';el('b',T[n.type][0],d);el('div','',d);
+for(const port of T[n.type][2])el('button',port=='next'?'اتصال ↓':port=='true'?'بله ↓':'خیر ↓',d,()=>{link={from:n.id,port};status.textContent='بلوک مقصد را لمس کنید'});
+d.onpointerdown=ev=>{if(ev.target.tagName=='BUTTON')return;
+if(link){if(link.from!=n.id&&!['command','message','callback'].includes(n.type)){G.edges=G.edges.filter(e=>!(e.from==link.from&&e.port==link.port));G.edges.push({...link,to:n.id});save()}link=null;draw();return}
+sel=n;const sx=ev.clientX/z-n.x,sy=ev.clientY/z-n.y;d.setPointerCapture(ev.pointerId);
+d.onpointermove=m=>{n.x=Math.max(0,m.clientX/z-sx);n.y=Math.max(0,m.clientY/z-sy);d.style.left=n.x+'px';d.style.top=n.y+'px';lines()};
+d.onpointerup=()=>{d.onpointermove=null;save();draw();inspect()}}}lines()}
+function inspect(){const p=$('panel');p.innerHTML='';if(!sel){el('div','یک بلوک اضافه یا انتخاب کنید.',p);return}el('b',T[sel.type][0],p);
+for(const f of T[sel.type][3]){el('label',LABEL[f],p);const i=el(f=='op'||f=='kind'?'select':f=='text'?'textarea':'input','',p);if(f=='op')for(const o of['==','!=','contains'])el('option',o,i);if(f=='kind')for(const o of['text','number'])el('option',o,i);
+i.value=sel.config[f]||(f=='op'?'==':f=='kind'?'text':'');i.oninput=()=>{sel.config[f]=i.value;save()}}
+el('button','حذف بلوک',p,()=>{G.nodes=G.nodes.filter(n=>n!=sel);G.edges=G.edges.filter(e=>e.from!=sel.id&&e.to!=sel.id);sel=null;save();draw();inspect()})}
+function test(){sel=null;draw();vars={};const p=$('panel');p.innerHTML='';const i=el('input','',p);i.value='/start';const log=el('div','',null);
+const send=async(kind,text)=>{try{const r=await api('/api/simulate','POST',{graph:G,kind,text,variables:vars});vars=r.variables;el('div','👤 '+text,log);if(!r.messages.length)el('div','(بدون پاسخ)',log);
+for(const m of r.messages){el('div','🤖 '+(m.photo?'🖼 '+m.photo+' ':'')+m.text,log);for(const b of m.buttons)el('button',b,log,()=>send('callback',b))}}catch(e){el('div',e.message,log)}};
+el('button','ارسال آزمایشی',p,()=>send('message',i.value));p.append(log)}
+function publish(){const p=$('panel');p.innerHTML='';const i=el('input','',p);i.type='password';i.placeholder='توکن ربات از BotFather';const out=el('div','',null);
+el('button','انتشار',p,async()=>{try{await flush();const r=await api('/api/publish','POST',{token:i.value});i.value='';out.textContent='منتشر شد: @'+r.username}catch(e){out.textContent=e.message}});p.append(out);api('/api/versions').then(v=>v.forEach(id=>el('button','بازگشت به نسخهٔ '+id,p,async()=>{try{await api('/api/rollback/'+id,'POST');out.textContent='نسخهٔ '+id+' فعال شد'}catch(e){out.textContent=e.message}}))).catch(e=>out.textContent=e.message)}
+async function travel(from,to){await flush();if(!from().length)return;to().push(last);G=JSON.parse(from().pop());last=JSON.stringify(G);sel=link=null;draw();inspect();await flush()}
+function zoom(d){z=Math.min(1.5,Math.max(.5,z+d));$('canvas').style.zoom=z}
+el('button','↶',$('top'),()=>travel(()=>undo,()=>redo));el('button','↷',$('top'),()=>travel(()=>redo,()=>undo));el('button','＋',$('top'),()=>zoom(.25));el('button','－',$('top'),()=>zoom(-.25));
+el('button','شبیه‌ساز',$('top'),test);el('button','انتشار',$('top'),publish);$('top').append(status);
+api('/api/project').then(r=>{G=r.graph;T=r.nodes;last=JSON.stringify(G);const find=el('input','',$('lib'));find.placeholder='جست‌وجوی بلوک';find.oninput=()=>$('lib').querySelectorAll('button').forEach(b=>b.hidden=!b.textContent.includes(find.value));for(const t in T)el('button','+ '+T[t][1]+': '+T[t][0],$('lib'),()=>{const w=$('wrap'),k=G.nodes.length%5*20;
+sel={id:'n'+Date.now(),type:t,config:{},x:w.scrollLeft/z+40+k,y:w.scrollTop/z+20+k};G.nodes.push(sel);save();draw();inspect()});draw();inspect()}).catch(e=>status.textContent=e.message);
+</script></html>

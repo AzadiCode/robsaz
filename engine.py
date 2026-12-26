@@ -1,0 +1,46 @@
+"""Pure workflow engine shared by Simulator and Runtime."""
+from node_executors import EXECUTORS
+from validate import validate
+
+def matches(node, event):
+    c, kind, text = node["config"], event["kind"], event["text"]
+    if node["type"] == "callback":
+        return kind == "callback" and text == c.get("data", "").strip()
+    if kind != "message":
+        return False
+    if node["type"] == "command":
+        word = (text.split() or [""])[0].split("@")[0]
+        return word == "/" + c.get("command", "").strip().lstrip("/")
+    return node["type"] == "message" and not text.startswith("/")
+
+def run(graph, event, saved, max_steps=50):
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    links = {}
+    for e in graph["edges"]:
+        links.setdefault((e["from"], e["port"]), []).append(e["to"])
+    v = {**saved, "text": event["text"], "name": event.get("name", "")}
+    out, queue = [], None
+    waiting = nodes.get(v.get("_wait"))
+    if waiting and waiting["type"] == "ask" and event["kind"] == "message" and not event["text"].startswith("/"):
+        c, answer = waiting["config"], event["text"].strip()
+        if c.get("kind") == "number":
+            try:
+                float(answer)
+            except ValueError:
+                return [{"text": "لطفاً فقط عدد بفرستید.", "buttons": []}], v
+        if not answer:
+            return [{"text": "لطفاً پاسخ متنی بفرستید.", "buttons": []}], v
+        v[c["name"]] = answer
+        v.pop("_wait")
+        queue = list(links.get((waiting["id"], "next"), []))
+    if queue is None:
+        if event["text"].startswith("/"):
+            v.pop("_wait", None)
+        queue = [n["id"] for n in graph["nodes"] if matches(n, event)]
+    steps = 0
+    while queue and steps < max_steps:
+        node, steps = nodes[queue.pop(0)], steps + 1
+        execute = EXECUTORS.get(node["type"])
+        port = execute(node, v, out) if execute else "next"
+        queue += links.get((node["id"], port), [])
+    return out, v
