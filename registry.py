@@ -19,11 +19,20 @@ NODES = {
  "rec_find": ("جست‌وجوی رکورد", "داده", ["found", "missing"], ["table", "field", "value", "scope"], ["table"]),
  "rec_update": ("تغییر رکورد", "داده", ["found", "missing"], ["table", "field", "value", "fields", "scope"], ["table", "field", "fields"]),
  "rec_delete": ("حذف رکورد", "داده", ["found", "missing"], ["table", "field", "value", "scope"], ["table", "field"]),
+ "http": ("درخواست HTTP", "اتصال", ["ok", "error"], ["method", "url", "body"], ["url"]),
+ "delay": ("مکث", "منطق", ["next"], ["seconds"], ["seconds"]),
+ "loop": ("حلقه", "منطق", ["each", "done"], ["times"], ["times"]),
+ "sub": ("زیرگردش‌کار", "شروع", ["next"], ["flow"], ["flow"]),
+ "call": ("اجرای زیرگردش‌کار", "منطق", ["next"], ["flow"], ["flow"]),
+ "isadmin": ("بررسی مدیر", "مدیریت", ["true", "false"], ["ids"], ["ids"]),
+ "broadcast": ("پیام همگانی", "مدیریت", ["next"], ["ids", "text"], ["ids", "text"]),
+ "copy": ("کپی پیام", "پیام", ["next"], ["chat"], ["chat"]),
+ "now": ("تاریخ و ساعت", "داده", ["next"], ["name"], ["name"]),
  "math": ("محاسبه", "داده", ["next"], ["name", "mathop", "value"], ["name", "value"]),
  "send": ("ارسال پیام", "پیام", ["next"], ["text", "buttons"], ["text"]),
  "photo": ("ارسال عکس", "پیام", ["next"], ["url", "text", "buttons"], ["url"]),
  "ask": ("پرسیدن و انتظار", "تعامل", ["next"], ["text", "name", "kind"], ["text", "name"]),
- "if": ("شرط", "منطق", ["true", "false"], ["left", "op", "right"], ["left"]),
+ "if": ("شرط", "منطق", ["true", "false"], ["left", "op", "right", "join", "left2", "right2"], ["left"]),
  "set": ("تنظیم متغیر", "داده", ["next"], ["name", "value"], ["name"]),
 }
-TRIGGERS = {"command", "message", "callback", "join"}
+TRIGGERS = {"command", "message", "callback", "join", "sub"}

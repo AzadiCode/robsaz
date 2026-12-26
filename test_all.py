@@ -56,4 +56,40 @@ rid = c.get("/api/data").json[0]["_id"]
 assert c.delete("/api/data/" + rid).status_code == 200 and c.get("/api/data").json == []
 sim = c.post("/api/simulate", json={"graph": g, "kind": "message", "text": "/age", "variables": {}, "records": []})
 assert sim.status_code == 200
+import ai, node_executors, json
+assert not node_executors.public_https("https://127.0.0.1/") and not node_executors.public_https("http://example.com")
+good = json.dumps({"nodes": [{"id": "a", "type": "command", "config": {"command": "start"}}], "edges": []})
+replies = iter(["oops", good])
+ai.ask_model = lambda m: next(replies)
+assert ai.propose("x", {"nodes": [], "edges": []})["added"] == ["دستور"]
+class R:
+    status_code = 200
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def iter_content(self, n): return iter([b'{"price": 5}'])
+node_executors.public_https = lambda u: True
+node_executors.requests.request = lambda *a, **k: R()
+v = {}
+assert node_executors.http({"config": {"url": "https://x"}}, v, []) == "ok" and v["j_price"] == "5"
+def flow(nodes, links, **kw):
+    g = {"nodes": [{"id": i, "type": t, "config": c} for i, t, c in nodes],
+         "edges": [{"from": a, "port": p, "to": b} for a, p, b in links]}
+    assert engine.validate(g) == []
+    return g
+cmd = ("a", "command", {"command": "x"})
+start = {"kind": "message", "text": "/x"}
+g = flow([cmd, ("l", "loop", {"times": "3"}), ("s", "send", {"text": "{i}"})], [("a", "next", "l"), ("l", "each", "s"), ("s", "next", "l")])
+assert [m["text"] for m in engine.run(g, start, {})[0]] == ["1", "2", "3"]
+g = flow([cmd, ("c", "call", {"flow": "f"}), ("z", "send", {"text": "after"}), ("f", "sub", {"flow": "f"}), ("s", "send", {"text": "in"})],
+         [("a", "next", "c"), ("c", "next", "z"), ("f", "next", "s")])
+assert [m["text"] for m in engine.run(g, start, {})[0]] == ["in", "after"]
+g = flow([cmd, ("d", "delay", {"seconds": "1"}), ("s", "send", {"text": "late"})], [("a", "next", "d"), ("d", "next", "s")])
+web.store.db.projects.update_one({"_id": "dev"}, {"$set": {"live": g}})
+sent.clear()
+runtime.process("dev", {"message": {"chat": {"id": 5}, "from": {"id": 5}, "text": "/x"}})
+assert not sent and not runtime.work_one()
+import time
+time.sleep(1.1)
+assert runtime.work_one() and sent[-1][1]["text"] == "late", sent
+assert c.post("/api/check", json=g).json == []
 print("ALL OK")

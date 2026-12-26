@@ -1,5 +1,5 @@
 """صف Update و اجرای ربات‌های منتشرشده."""
-import logging, threading, time
+import logging, threading, time, uuid
 import engine, tg, db as store
 from data import Data
 
@@ -11,10 +11,14 @@ def enqueue(owner, update):
     bot_id = store.decrypt(p["token"]).split(":")[0]
     try:
         store.db.queue.insert_one({"_id": f"{owner}:{bot_id}:{update['update_id']}", "owner": owner,
-                                   "update": update, "status": "new"})
+                                   "update": update, "status": "new", "run_at": 0})
     except store.DuplicateKeyError:
         return
     wake.set()
+
+def later(owner, update, seconds):
+    store.db.queue.insert_one({"_id": uuid.uuid4().hex, "owner": owner, "update": update,
+                               "status": "new", "run_at": time.time() + seconds})
 
 def process(owner, update):
     p = store.db.projects.find_one({"_id": owner})
@@ -26,19 +30,35 @@ def process(owner, update):
     sender, chat = (cb or msg).get("from", {}), msg["chat"]["id"]
     key = f"{owner}:{bot.token.split(':')[0]}:{chat}:{sender.get('id')}"
     saved = store.db.vars.find_one({"_id": key})
+    store.db.users.update_one({"_id": f"{owner}:{chat}"}, {"$set": {"owner": owner, "chat": chat}}, upsert=True)
+    if "say" in update:
+        bot.call("sendMessage", chat_id=chat, text=update["say"])
+        return
     event = {"kind": "callback" if cb else "message", "name": sender.get("first_name", ""),
-             "text": cb.get("data", "") if cb else msg.get("text", "")}
+             "text": cb.get("data", "") if cb else msg.get("text", ""),
+             "contact": msg.get("contact", {}).get("phone_number", ""),
+             "file": (msg.get("document") or (msg.get("photo") or [{}])[-1]).get("file_id", "")}
     if joined := (not cb and msg.get("new_chat_members")):
         event.update(kind="join", name=joined[0].get("first_name", ""))
-    out, variables = engine.run(p["live"], event, saved["data"] if saved else {},
-                                Data(store.db.records, owner, sender.get("id")))
+    out, variables = engine.run(p["live"], event, {**(saved["data"] if saved else {}), "user_id": str(sender.get("id"))},
+                                Data(store.db.records, owner, sender.get("id")), resume=update.get("resume"))
     store.db.vars.update_one({"_id": key}, {"$set": {"data": variables}}, upsert=True)
     if cb:
         bot.call("answerCallbackQuery", callback_query_id=cb["id"])
     for m in out:
         extra = {"reply_markup": {"inline_keyboard": [[{"text": b, "callback_data": b}] for b in m["buttons"]]}} if m["buttons"] else {}
+        if "delay" in m:
+            if update.get("hops", 0) < 50:
+                later(owner, {**update, "resume": m["resume"], "hops": update.get("hops", 0) + 1}, m["delay"])
+            continue
+        if "broadcast" in m:
+            for i, u in enumerate(list(store.db.users.find({"owner": owner}))[:1000]):
+                later(owner, {"message": {"chat": {"id": u["chat"]}}, "say": m["broadcast"]}, i * 0.1)
+            continue
         if "method" in m:
             params = {"chat_id": chat, **m["params"]}
+            if m.get("copy"):
+                params.update(from_chat_id=chat, message_id=msg["message_id"])
             if m["target"]:
                 params["message_id"] = msg["message_id"]
             r = bot.call(m["method"], **params)
@@ -50,7 +70,7 @@ def process(owner, update):
             log.error("send failed: %s", r.get("description"))
 
 def work_one():
-    item = store.db.queue.find_one_and_update({"status": "new"}, {"$set": {"status": "run"}})
+    item = store.db.queue.find_one_and_update({"status": "new", "run_at": {"$lte": time.time()}}, {"$set": {"status": "run"}})
     if not item:
         return False
     status = "done"

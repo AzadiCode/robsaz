@@ -20,3 +20,7 @@ def secret(name):
 
 def fernet_key():
     return base64.urlsafe_b64encode(hashlib.sha256(SECRET_KEY.encode()).digest())
+
+AI_BASE_URL = env("AI_BASE_URL")
+AI_API_KEY = env("AI_API_KEY")
+AI_MODEL = env("AI_MODEL")

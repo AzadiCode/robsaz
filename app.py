@@ -2,9 +2,9 @@
 import hashlib, hmac, json, logging, os, threading, time
 from urllib.parse import parse_qsl
 from flask import Flask, request, jsonify, send_file, abort
-import config, db as store, engine, publish, runtime, tg, memory_db
+import config, db as store, engine, publish, runtime, tg, memory_db, ai, requests
 from data import Data
-from registry import NODES
+from registry import NODES, TRIGGERS
 
 logging.basicConfig(level=logging.INFO)
 
@@ -84,7 +84,47 @@ def create_app(database=None, start=True):
         for r in s.get("records", [])[:200]:
             temp.insert_one(r)
         out, variables = engine.run(s["graph"], {"kind": s["kind"], "text": s["text"], "name": "کاربر آزمایشی"}, s["variables"], Data(temp, "sim", "me"))
+        for _ in range(5):
+            waits = [m for m in out if "delay" in m]
+            if not waits:
+                break
+            more, variables = engine.run(s["graph"], {"kind": "resume", "text": ""}, variables,
+                                         Data(temp, "sim", "me"), resume=waits[-1]["resume"])
+            waits[-1].pop("delay")
+            out += more
         return jsonify(messages=out, variables=variables, records=list(temp.find()))
+
+    recent = {}
+
+    @app.post("/api/ai")
+    def copilot():
+        owner, body = user(), request.get_json()
+        if not (config.AI_BASE_URL and config.AI_API_KEY and config.AI_MODEL):
+            raise publish.ApiError("هوش مصنوعی تنظیم نشده (AI_BASE_URL, AI_API_KEY, AI_MODEL)")
+        recent[owner] = [t for t in recent.get(owner, []) if time.time() - t < 60]
+        if len(recent[owner]) >= 5:
+            raise publish.ApiError("کمی صبر کنید", 429)
+        recent[owner].append(time.time())
+        try:
+            return jsonify(ai.propose(str(body.get("prompt", ""))[:2000], body["graph"]))
+        except (ValueError, KeyError, requests.RequestException) as e:
+            logging.warning("ai failed: %s", e)
+            raise publish.ApiError("دستیار پاسخ معتبری نداد؛ دوباره تلاش کنید", 502)
+
+    @app.post("/api/check")
+    def check():
+        user()
+        g = request.get_json()
+        issues = engine.validate(g)
+        if not issues:
+            linked = {e["to"] for e in g["edges"]}
+            flows = {n["config"].get("flow") for n in g["nodes"] if n["type"] == "sub"}
+            for n in g["nodes"]:
+                if n["type"] not in TRIGGERS and n["id"] not in linked:
+                    issues.append(f"«{NODES[n['type']][0]}» به هیچ مسیری وصل نیست")
+                if n["type"] == "call" and n["config"].get("flow") not in flows:
+                    issues.append("زیرگردش‌کار با این نام وجود ندارد")
+        return jsonify(issues)
 
     @app.get("/api/data")
     def data_list():

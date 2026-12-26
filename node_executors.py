@@ -1,5 +1,8 @@
 """One executor per action node: returns the next port, or None to pause the branch."""
-import re
+import re, json, socket, ipaddress
+from urllib.parse import urlsplit, quote
+import requests
+from datetime import datetime, timezone, timedelta
 
 def render(text, variables):
     return re.sub(r"\{(\w+)\}", lambda m: str(variables.get(m[1], "")), str(text))
@@ -35,6 +38,9 @@ def if_(node, v, out):
             return "false"
         return "true" if (x > y if c["op"] == ">" else x < y) else "false"
     ok = b in a if c.get("op") == "contains" else (a != b if c.get("op") == "!=" else a == b)
+    if c.get("join") in ("and", "or"):
+        other = render(c.get("left2", ""), v) == render(c.get("right2", ""), v)
+        ok = (ok and other) if c["join"] == "and" else (ok or other)
     return "true" if ok else "false"
 
 def action(method, preview, target=False, **params):
@@ -127,3 +133,75 @@ def record(node, v, out, data):
     return "found"
 
 DATA_NODES = {"rec_add", "rec_find", "rec_update", "rec_delete"}
+
+def public_https(url):
+    """فقط https به آدرس‌های عمومی (جلوگیری از دسترسی به شبکهٔ داخلی)."""
+    u = urlsplit(url)
+    if u.scheme != "https" or not u.hostname:
+        return False
+    try:
+        return all(ipaddress.ip_address(a[4][0]).is_global for a in socket.getaddrinfo(u.hostname, u.port or 443))
+    except (OSError, ValueError):
+        return False
+
+def http(node, v, out):
+    c = node["config"]
+    url = re.sub(r"\{(\w+)\}", lambda m: quote(str(v.get(m[1], "")), safe=""), c["url"])
+    if not public_https(url):
+        return "error"
+    try:
+        with requests.request(c.get("method", "GET"), url, data=render(c.get("body", ""), v).encode() or None,
+                              headers={"Content-Type": "application/json"}, timeout=5,
+                              allow_redirects=False, stream=True) as r:
+            raw = next(r.iter_content(100_000), b"").decode("utf-8", "replace")
+            status = r.status_code
+    except requests.RequestException:
+        return "error"
+    v["http"] = raw[:3000]
+    try:
+        v.update({"j_" + k: str(x)[:1000] for k, x in json.loads(raw).items()})
+    except (ValueError, AttributeError):
+        pass
+    return "ok" if 200 <= status < 300 else "error"
+
+EXECUTORS["http"] = http
+
+def delay(node, v, out):
+    try:
+        sec = min(max(int(float(render(node["config"]["seconds"], v))), 1), 604800)
+    except (ValueError, OverflowError):
+        return "next"
+    out.append({"delay": sec, "resume": node["id"], "text": f"[مکث {sec} ثانیه]", "buttons": []})
+
+def loop(node, v, out):
+    key = "_loop_" + node["id"]
+    try:
+        times = min(int(node["config"]["times"]), 20)
+    except ValueError:
+        times = 0
+    i = int(v.get(key, 0))
+    if i >= times:
+        v.pop(key, None)
+        return "done"
+    v[key], v["i"] = i + 1, str(i + 1)
+    return "each"
+
+def isadmin(node, v, out):
+    return "true" if str(v.get("user_id")) in node["config"]["ids"].replace(",", " ").split() else "false"
+
+def now(node, v, out):
+    t = datetime.now(timezone(timedelta(hours=3, minutes=30)))
+    v[node["config"]["name"]] = t.strftime("%Y-%m-%d %H:%M")
+    return "next"
+
+def copy(node, v, out):
+    out.append({**action("copyMessage", "[کپی پیام]", chat_id=render(node["config"]["chat"], v)), "copy": True})
+    return "next"
+
+def broadcast(node, v, out):
+    if isadmin(node, v, out) == "true":
+        text = render(node["config"]["text"], v)[:4096]
+        out.append({"broadcast": text, "text": "[همگانی] " + text, "buttons": []})
+    return "next"
+
+EXECUTORS.update(delay=delay, loop=loop, isadmin=isadmin, now=now, copy=copy, broadcast=broadcast)
