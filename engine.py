@@ -1,5 +1,5 @@
 """Pure workflow engine shared by Simulator and Runtime."""
-from node_executors import EXECUTORS
+from node_executors import EXECUTORS, DATA_NODES, record
 from validate import validate
 
 def matches(node, event):
@@ -15,7 +15,7 @@ def matches(node, event):
         return word == "/" + c.get("command", "").strip().lstrip("/")
     return node["type"] == "message" and not text.startswith("/")
 
-def run(graph, event, saved, max_steps=50):
+def run(graph, event, saved, data=None, max_steps=50):
     nodes = {n["id"]: n for n in graph["nodes"]}
     links = {}
     for e in graph["edges"]:
@@ -43,6 +43,9 @@ def run(graph, event, saved, max_steps=50):
     while queue and steps < max_steps:
         node, steps = nodes[queue.pop(0)], steps + 1
         execute = EXECUTORS.get(node["type"])
-        port = execute(node, v, out) if execute else "next"
+        if node["type"] in DATA_NODES:
+            port = record(node, v, out, data) if data else "next"
+        else:
+            port = execute(node, v, out) if execute else "next"
         queue += links.get((node["id"], port), [])
     return out, v

@@ -1,6 +1,7 @@
 """صف Update و اجرای ربات‌های منتشرشده."""
 import logging, threading, time
 import engine, tg, db as store
+from data import Data
 
 log = logging.getLogger("studio")
 wake = threading.Event()
@@ -29,7 +30,8 @@ def process(owner, update):
              "text": cb.get("data", "") if cb else msg.get("text", "")}
     if joined := (not cb and msg.get("new_chat_members")):
         event.update(kind="join", name=joined[0].get("first_name", ""))
-    out, variables = engine.run(p["live"], event, saved["data"] if saved else {})
+    out, variables = engine.run(p["live"], event, saved["data"] if saved else {},
+                                Data(store.db.records, owner, sender.get("id")))
     store.db.vars.update_one({"_id": key}, {"$set": {"data": variables}}, upsert=True)
     if cb:
         bot.call("answerCallbackQuery", callback_query_id=cb["id"])

@@ -2,7 +2,8 @@
 import hashlib, hmac, json, logging, os, threading, time
 from urllib.parse import parse_qsl
 from flask import Flask, request, jsonify, send_file, abort
-import config, db as store, engine, publish, runtime, tg
+import config, db as store, engine, publish, runtime, tg, memory_db
+from data import Data
 from registry import NODES
 
 logging.basicConfig(level=logging.INFO)
@@ -66,7 +67,7 @@ def create_app(database=None, start=True):
     def load():
         p = store.db.projects.find_one({"_id": user()})
         return jsonify(graph=p["draft"] if p else {"nodes": [], "edges": []},
-                       nodes={k: [v[0], v[1], v[2], v[3]] for k, v in NODES.items()})
+                       nodes={k: [v[0], v[1], v[2], v[3], v[4]] for k, v in NODES.items()})
 
     @app.put("/api/project")
     def save():
@@ -79,8 +80,29 @@ def create_app(database=None, start=True):
         s = request.get_json()
         if errors := engine.validate(s["graph"]):
             raise publish.ApiError("، ".join(errors), 422)
-        out, variables = engine.run(s["graph"], {"kind": s["kind"], "text": s["text"], "name": "کاربر آزمایشی"}, s["variables"])
-        return jsonify(messages=out, variables=variables)
+        temp = memory_db.Database().records
+        for r in s.get("records", [])[:200]:
+            temp.insert_one(r)
+        out, variables = engine.run(s["graph"], {"kind": s["kind"], "text": s["text"], "name": "کاربر آزمایشی"}, s["variables"], Data(temp, "sim", "me"))
+        return jsonify(messages=out, variables=variables, records=list(temp.find()))
+
+    @app.get("/api/data")
+    def data_list():
+        return jsonify([{k: r[k] for k in ("_id", "table", "data")} for r in Data(store.db.records, user()).all()[:500]])
+
+    @app.post("/api/data")
+    def data_add():
+        body, table = request.get_json(), None
+        table, values = str(body.get("table", "")).strip(), body.get("data")
+        if not table or not isinstance(values, dict) or not values:
+            raise publish.ApiError("نام جدول و دست‌کم یک فیلد لازم است")
+        Data(store.db.records, user()).add(table, {str(k): str(v)[:1000] for k, v in values.items()})
+        return jsonify(ok=True)
+
+    @app.delete("/api/data/<rid>")
+    def data_delete(rid):
+        Data(store.db.records, user()).delete(rid)
+        return jsonify(ok=True)
 
     @app.post("/api/publish")
     def do_publish():

@@ -38,4 +38,22 @@ sent.clear()
 web.store.db.projects.update_one({"_id": "dev"}, {"$set": {"live": {"nodes": [{"id": "j", "type": "join", "config": {}}, {"id": "d", "type": "delete", "config": {}}], "edges": [{"from": "j", "port": "next", "to": "d"}]}}})
 runtime.process("dev", {"message": {"message_id": 7, "chat": {"id": 5}, "from": {"id": 6}, "new_chat_members": [{"first_name": "A"}]}})
 assert sent == [("deleteMessage", {"chat_id": 5, "message_id": 7})], sent
+from data import Data
+d = Data(memory_db.Database().records, "o", 1)
+def rec(kind, **c):
+    g = {"nodes": [{"id": "a", "type": "command", "config": {"command": "x"}}, {"id": "b", "type": kind, "config": {"table": "t", **c}}],
+         "edges": [{"from": "a", "port": "next", "to": "b"}]}
+    return engine.run(g, {"kind": "message", "text": "/x", "name": "Ali"}, {}, d)[1]
+rec("rec_add", fields="who={name}")
+assert rec("rec_find", field="who", value="Ali")["r_who"] == "Ali"
+assert Data(d.coll, "o", 2).find("t", "", "", True) == []
+rec("rec_update", field="who", value="Ali", fields="who=B")
+assert d.all()[0]["data"] == {"who": "B"}
+rec("rec_delete", field="who", value="B")
+assert d.all() == []
+assert c.post("/api/data", json={"table": "t", "data": {"a": "1"}}).status_code == 200
+rid = c.get("/api/data").json[0]["_id"]
+assert c.delete("/api/data/" + rid).status_code == 200 and c.get("/api/data").json == []
+sim = c.post("/api/simulate", json={"graph": g, "kind": "message", "text": "/age", "variables": {}, "records": []})
+assert sim.status_code == 200
 print("ALL OK")

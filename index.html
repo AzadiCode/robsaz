@@ -2,62 +2,96 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bot Studio</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;background:#15171b;color:#e9ebef;font:13px Tahoma,system-ui;padding-bottom:env(safe-area-inset-bottom)}
-button,input,select,textarea{font:inherit;color:inherit;background:#2a2e35;border:1px solid transparent;border-radius:10px;min-height:36px;padding:0 11px}
-input,textarea,select{width:100%;font-size:16px}textarea{padding:8px 11px;min-height:70px}
-.primary{background:#2f7fe0}[hidden]{display:none!important}
-header,footer{display:flex;gap:6px;padding:8px 10px;align-items:center;flex:none}
-header div{flex:1;min-width:0}small{color:#aab1bd;display:block}footer .primary{flex:1}
-#wrap{flex:1;overflow:auto;direction:ltr;background:radial-gradient(#333943 1px,transparent 1px) 0 0/18px 18px}
-#canvas{position:relative;width:1400px;height:1600px}svg{position:absolute;width:100%;height:100%;pointer-events:none}
-.node{position:absolute;width:184px;background:#23272e;border:1px solid #363c45;border-radius:14px;padding:8px 10px;direction:rtl;touch-action:none;user-select:none}
-.node.sel{border-color:#4da3ff}.node small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.node button{min-height:28px;margin:6px 0 0 4px;font-size:12px;color:#4da3ff}
-#sheet{flex:none;max-height:55%;overflow:auto;background:#1d2025;border-radius:18px 18px 0 0;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-#sheet>*{flex:none}.row{display:flex;gap:6px;overflow-x:auto}.row>*{flex:none}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid button{min-height:56px;font-size:12px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;background:#0f1218;color:#e8ebf2;font:12px Tahoma,system-ui;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit;background:#1e2430;border:1px solid #2b3342;border-radius:9px;min-height:32px;padding:0 10px}
+button:active{transform:scale(.96)}input,textarea,select{width:100%;font-size:16px}textarea{padding:7px 10px;min-height:64px}
+input:focus,textarea:focus,select:focus{outline:1px solid #4c8dff}.primary{background:#3574f0;border-color:#3574f0}[hidden]{display:none!important}
+header,footer{display:flex;gap:5px;padding:6px 8px;align-items:center;flex:none;background:#131722;border-bottom:1px solid #232a37}
+header div{flex:1}small{color:#98a2b5;display:block}footer .primary{flex:1}#status{display:inline-block;margin-inline-start:6px;color:#4ade80}
+#wrap{flex:1;overflow:auto;direction:ltr;touch-action:pan-x pan-y;background:radial-gradient(#262e3d 1px,transparent 1px) 0 0/16px 16px}
+#sizer{position:relative;overflow:hidden}#canvas{position:absolute;width:1600px;height:2000px;transform-origin:0 0}
+svg{position:absolute;width:100%;height:100%;pointer-events:none}path.hit{pointer-events:stroke;stroke:transparent;stroke-width:18;fill:none}
+.node{position:absolute;width:164px;height:50px;display:flex;align-items:center;gap:8px;padding:0 8px;background:linear-gradient(#232a39,#1b212d);border:1px solid #323b4d;border-radius:12px;direction:rtl;touch-action:none;user-select:none;box-shadow:0 4px 12px #0007}
+.node.sel{border-color:#4c8dff;box-shadow:0 0 0 2px #4c8dff55}.node>div{min-width:0}.node b,.node small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node small{font-size:10px}
+.ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,currentColor 16%,transparent)}
+.warn{position:absolute;top:-5px;left:-5px;width:11px;height:11px;border-radius:50%;background:#f59e0b}
+.port{position:absolute;width:30px;height:30px;margin-left:-15px;bottom:-15px;display:grid;place-items:center;touch-action:none}
+.port:after{content:'';width:11px;height:11px;border-radius:50%;background:#0f1218;border:2px solid #4c8dff}
+.port span{position:absolute;top:24px;font-size:9px;color:#98a2b5;white-space:nowrap}
+#sheet{flex:none;max-height:52%;overflow:auto;background:#161b26;border-top:1px solid #2b3342;border-radius:16px 16px 0 0;padding:8px 10px;display:flex;flex-direction:column;gap:7px;animation:up .16s}
+@keyframes up{from{transform:translateY(20px);opacity:0}}#sheet>*{flex:none}.row{display:flex;gap:6px;overflow-x:auto}.row>*{flex:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.grid button{display:flex;align-items:center;gap:8px;min-height:40px;text-align:right}
+#sheet p{margin:4px 0;padding:6px 10px;border-radius:10px;background:#1e2430;white-space:pre-wrap}
 </style>
-<header><div><b>Bot Studio</b><small id="status"></small></div><button id="undo" aria-label="بازگشت">↶</button><button id="redo" aria-label="جلو">↷</button><button id="test">تست</button><button id="pub" class="primary">انتشار</button></header>
-<div id="wrap"><div id="canvas"><svg id="svg"></svg></div></div>
+<header><div><b>Bot Studio</b><span id="status">●</span></div><button id="undo" aria-label="بازگشت">↶</button><button id="redo" aria-label="جلو">↷</button><button id="test">تست</button><button id="pub" class="primary">انتشار</button></header>
+<div id="wrap"><div id="sizer"><div id="canvas"><svg id="svg"></svg></div></div></div>
 <div id="sheet" hidden></div>
-<footer><button id="add" class="primary">＋ افزودن بلوک</button><button id="out" aria-label="کوچک‌نمایی">－</button><button id="in" aria-label="بزرگ‌نمایی">＋</button></footer>
+<footer><button id="add" class="primary">＋ افزودن بلوک</button><button id="data">داده</button><button id="arr">مرتب</button><button id="out" aria-label="کوچک‌نمایی">－</button><button id="in" aria-label="بزرگ‌نمایی">＋</button></footer>
 <script>
 const $=id=>document.getElementById(id),head={'Content-Type':'application/json','X-Init-Data':window.Telegram?.WebApp?.initData||''};
 window.Telegram?.WebApp?.expand();
-let G={nodes:[],edges:[]},T={},sel=null,link=null,vars={},timer,z=1,last,undo=[],redo=[];
-const LABEL={command:'دستور (مثلاً start)',data:'متن دکمه',text:'متن پیام',buttons:'دکمه‌ها (با , جدا کنید)',url:'آدرس عکس (https)',left:'مقدار اول',op:'عملگر',right:'مقدار دوم',name:'نام متغیر',value:'مقدار',kind:'نوع پاسخ',lat:'عرض جغرافیایی',lon:'طول جغرافیایی',chat:'آیدی عددی مدیر',case1:'حالت ۱',case2:'حالت ۲',case3:'حالت ۳',mathop:'عملیات'};
-const OPTIONS={op:[['==','برابر'],['!=','نابرابر'],['contains','شامل'],['>','بزرگ‌تر'],['<','کوچک‌تر']],mathop:[['+','جمع'],['-','تفریق'],['*','ضرب'],['/','تقسیم']],kind:[['text','متن'],['number','عدد']]};
+let G={nodes:[],edges:[]},T={},sel=null,link=null,vars={},records=[],timer,z=1,last,undo=[],redo=[];
+const LABEL={command:'دستور (مثلاً start)',data:'متن دکمه',text:'متن پیام',buttons:'دکمه‌ها (با , جدا کنید)',url:'آدرس عکس (https)',left:'مقدار اول',op:'عملگر',right:'مقدار دوم',name:'نام متغیر',value:'مقدار',kind:'نوع پاسخ',lat:'عرض جغرافیایی',lon:'طول جغرافیایی',chat:'آیدی عددی مدیر',case1:'حالت ۱',case2:'حالت ۲',case3:'حالت ۳',mathop:'عملیات',table:'نام جدول',fields:'فیلدها (هر خط: نام=مقدار)',field:'جست‌وجو بر اساس فیلد',scope:'محدوده'};
+const OPTIONS={scope:[['mine','فقط رکوردهای همین کاربر'],['all','همهٔ رکوردها']],op:[['==','برابر'],['!=','نابرابر'],['contains','شامل'],['>','بزرگ‌تر'],['<','کوچک‌تر']],mathop:[['+','جمع'],['-','تفریق'],['*','ضرب'],['/','تقسیم']],kind:[['text','متن'],['number','عدد']]};
 const api=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,headers:head,body:b&&JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.detail);return j};
 function el(tag,text,parent,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;parent?.append(e);return e}
-const say=t=>$('status').textContent=t;
-function save(){say('در حال ذخیره…');clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),600)}
-async function flush(){clearTimeout(timer);const s=JSON.stringify(G);try{await api('/api/project','PUT',G)}catch(e){say(e.message);throw e}if(s!==last){undo.push(last);redo=[];last=s}say('ذخیره شد ✓')}
-async function travel(from,to){await flush();if(!from.length)return;to.push(last);last=from.pop();G=JSON.parse(last);close();await flush()}
+let chain=Promise.resolve();
+const say=(c,msg)=>{const e=$('status');e.style.color=c;e.textContent=msg?'● '+msg:'●'};
+function commit(){clearTimeout(timer);const s=JSON.stringify(G);if(s!==last){undo.push(last);if(undo.length>60)undo.shift();redo=[];last=s}}
+function push(){say('#f59e0b');return chain=chain.catch(()=>{}).then(()=>api('/api/project','PUT',G)).then(()=>say('#4ade80'),e=>{say('#f87171',e.message);throw e})}
+function save(){say('#f59e0b');clearTimeout(timer);timer=setTimeout(()=>{commit();push().catch(()=>{})},400)}
+function flush(){commit();return push()}
+function travel(from,to){commit();if(!from.length)return;to.push(last);last=from.pop();G=JSON.parse(last);close();push().catch(()=>{})}
 function sheet(title){const s=$('sheet');s.innerHTML='';s.hidden=false;const r=el('div','',s);r.className='row';el('button','✕',r,close);el('b',title,r).style.alignSelf='center';return s}
 function close(){$('sheet').hidden=true;sel=link=null;draw()}
-function draw(){document.querySelectorAll('.node').forEach(e=>e.remove());$('svg').innerHTML='';for(const n of G.nodes){const d=el('div','',$('canvas'));d.className='node'+(n==sel?' sel':'');d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';el('b',T[n.type][0],d);el('small',n.config.text||n.config.command||n.config.data||n.config.name||n.config.left||'تنظیم نشده',d);
-for(const port of T[n.type][2])el('button',port=='next'?'اتصال ↓':port=='true'?'بله ↓':port=='false'?'خیر ↓':(port=='else'?'سایر':'حالت '+port)+' ↓',d,()=>{link={from:n.id,port};say('بلوک مقصد را لمس کنید')});
-d.onpointerdown=ev=>{if(ev.target.tagName=='BUTTON')return;
-if(link){if(link.from!=n.id&&!['command','message','callback','join'].includes(n.type)){G.edges=G.edges.filter(e=>!(e.from==link.from&&e.port==link.port));G.edges.push({...link,to:n.id});save()}link=null;draw();return}
-const x=ev.clientX,y=ev.clientY,nx=n.x,ny=n.y;let moved=false;d.setPointerCapture(ev.pointerId);
-d.onpointermove=m=>{if(Math.abs(m.clientX-x)+Math.abs(m.clientY-y)<6&&!moved)return;moved=true;n.x=Math.max(0,nx+(m.clientX-x)/z);n.y=Math.max(0,ny+(m.clientY-y)/z);d.style.left=n.x+'px';d.style.top=n.y+'px';lines()};
+const W=164,H=50,TRIG=['command','message','callback','join'];
+const CAT={'شروع':['#4ade80','M13 3L5 14h6l-1 7 8-11h-6z'],'پیام':['#4c8dff','M4 5h16v11H9l-5 4z'],'تعامل':['#c084fc','M5 3l14 8-6 2-3 6z'],'منطق':['#f59e0b','M6 4v16M6 8c0 6 12 2 12 10'],'داده':['#22d3ee','M5 6c0-4 14-4 14 0s-14 4-14 0v12c0 4 14 4 14 0V6M5 12c0 4 14 4 14 0']};
+const PORT={true:'بله',false:'خیر',else:'سایر',found:'پیدا شد',missing:'نبود',next:''};
+const NS='http://www.w3.org/2000/svg';
+function icon(t,parent){const[c,d]=CAT[T[t][1]],i=el('span','',parent);i.className='ico';i.style.color=c;i.innerHTML=`<svg style="position:static;width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${d}"/></svg>`}
+const node=id=>G.nodes.find(n=>n.id==id);
+const px=(n,port)=>{const p=T[n.type][2];return n.x+W*(p.indexOf(port)+1)/(p.length+1)};
+const point=e=>{const r=$('canvas').getBoundingClientRect();return[(e.clientX-r.left)/z,(e.clientY-r.top)/z]};
+function wire(x,y,u,v,color){const p=document.createElementNS(NS,'path'),k=Math.max(30,Math.abs(v-y)/2);p.setAttribute('d',`M${x} ${y}C${x} ${y+k} ${u} ${v-k} ${u} ${v}`);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width',2);$('svg').append(p);return p}
+function connect(from,port,to){const n=node(to);if(!n||from==to||TRIG.includes(n.type))return;G.edges=G.edges.filter(e=>!(e.from==from&&e.port==port));G.edges.push({from,port,to});navigator.vibrate?.(15);save()}
+function lines(){$('svg').innerHTML='';for(const e of G.edges){const a=node(e.from),b=node(e.to);if(!a||!b)continue;
+const d=[px(a,e.port),a.y+H,b.x+W/2,b.y];wire(...d,['false','missing','else'].includes(e.port)?'#f59e0b':'#4c8dff');const hit=wire(...d,'none');hit.removeAttribute('stroke');hit.removeAttribute('stroke-width');hit.classList.add('hit');
+hit.onclick=()=>{const s=sheet('اتصال');el('button','حذف این اتصال',s,()=>{G.edges=G.edges.filter(x=>x!=e);save();close()})}}}
+function draw(){document.querySelectorAll('.node').forEach(e=>e.remove());for(const n of G.nodes){const d=el('div','',$('canvas'));d.className='node'+(n==sel?' sel':'');d.dataset.id=n.id;const place=()=>{d.style.left=n.x+'px';d.style.top=n.y+'px'};place();icon(n.type,d);const t=el('div','',d),c=n.config;el('b',T[n.type][0],t);el('small',c.text||c.command||c.data||c.table||c.name||c.left||c.url||'برای تنظیم لمس کنید',t);
+if(T[n.type][4].some(f=>!String(c[f]||'').trim()))el('i','',d).className='warn';
+for(const port of T[n.type][2]){const o=el('i','',d);o.className='port';o.style.left=(px(n,port)-n.x-1)+'px';el('span',PORT[port]??'حالت '+port,o);
+o.onpointerdown=ev=>{ev.stopPropagation();o.setPointerCapture(ev.pointerId);let temp,moved=false;
+o.onpointermove=m=>{if(Math.hypot(m.clientX-ev.clientX,m.clientY-ev.clientY)>8)moved=true;if(!moved)return;temp?.remove();temp=wire(px(n,port),n.y+H,...point(m),'#4ade80')};
+o.onpointerup=u=>{o.onpointermove=null;temp?.remove();if(!moved)return library({n,port});const hit=document.elementFromPoint(u.clientX,u.clientY)?.closest('.node');if(hit){connect(n.id,port,hit.dataset.id);draw()}else library({n,port,at:point(u)})};
+o.onpointercancel=()=>{o.onpointermove=null;temp?.remove()}}}
+d.onpointerdown=ev=>{const x=ev.clientX,y=ev.clientY,nx=n.x,ny=n.y;let moved=false;d.setPointerCapture(ev.pointerId);
+d.onpointermove=m=>{if(!moved&&Math.hypot(m.clientX-x,m.clientY-y)<6)return;moved=true;n.x=Math.max(0,Math.round((nx+(m.clientX-x)/z)/8)*8);n.y=Math.max(0,Math.round((ny+(m.clientY-y)/z)/8)*8);place();lines()};
 d.onpointerup=()=>{d.onpointermove=null;if(moved)save();else inspect(n)};d.onpointercancel=()=>d.onpointermove=null}}lines()}
-function lines(){$('svg').innerHTML='';for(const e of G.edges){const a=document.querySelector(`[data-id="${CSS.escape(e.from)}"]`),b=document.querySelector(`[data-id="${CSS.escape(e.to)}"]`);if(!a||!b)continue;
-const x=a.offsetLeft+92,y=a.offsetTop+a.offsetHeight,u=b.offsetLeft+92,v=b.offsetTop,p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${x} ${y}C${x} ${y+40} ${u} ${v-40} ${u} ${v}`);p.setAttribute('fill','none');p.setAttribute('stroke',e.port=='false'?'#e8a04c':'#4da3ff');p.setAttribute('stroke-width',2);$('svg').append(p)}}
-function inspect(n){sel=n;draw();const s=sheet('تنظیمات: '+T[n.type][0]);
-for(const f of T[n.type][3]){const l=el('label',LABEL[f],s),o=OPTIONS[f],i=el(o?'select':f=='text'?'textarea':'input','',l);if(o){for(const[v,t]of o)el('option',t,i).value=v;n.config[f]??=o[0][0]}i.value=n.config[f]||'';i.oninput=()=>{n.config[f]=i.value;save();draw()}}
-const r=el('div','',s);r.className='row';el('button','قطع اتصال‌ها',r,()=>{G.edges=G.edges.filter(e=>e.from!=n.id&&e.to!=n.id);save();draw()});el('button','حذف بلوک',r,()=>{G.nodes=G.nodes.filter(x=>x!=n);G.edges=G.edges.filter(e=>e.from!=n.id&&e.to!=n.id);save();close()})}
-function library(){const s=sheet('بلوک‌ها'),find=el('input','',s);find.placeholder='جست‌وجوی بلوک…';const chips=el('div','',s),grid=el('div','',s);chips.className='row';grid.className='grid';let cat='همه';
-const show=()=>{grid.innerHTML='';for(const[t,v]of Object.entries(T))if((cat=='همه'||v[1]==cat)&&v[0].includes(find.value))el('button',v[0],grid,()=>add(t));for(const c of chips.children)c.className=c.textContent==cat?'primary':''};
-for(const c of['همه',...new Set(Object.values(T).map(v=>v[1]))])el('button',c,chips,()=>{cat=c;show()});find.oninput=show;show()}
-function add(type){const w=$('wrap'),k=G.nodes.length%4*24,n={id:'n'+Date.now(),type,config:{},x:w.scrollLeft/z+40+k,y:w.scrollTop/z+24+k};G.nodes.push(n);save();inspect(n)}
-function test(){close();vars={};const s=sheet('شبیه‌ساز'),i=el('input','',s);i.value='/start';const log=el('div','');
-const send=async(kind,text)=>{try{const r=await api('/api/simulate','POST',{graph:G,kind,text,variables:vars});vars=r.variables;el('p','👤 '+text,log);if(!r.messages.length)el('p','(بدون پاسخ)',log);for(const m of r.messages){el('p','🤖 '+(m.photo?'🖼 '+m.photo+' ':'')+m.text,log);for(const b of m.buttons)el('button',b,log,()=>send('callback',b))}log.lastChild?.scrollIntoView()}catch(e){el('p',e.message,log)}};
+function inspect(n){sel=n;draw();const s=sheet(T[n.type][0]),names=['name','text',...G.nodes.filter(x=>['ask','set','math'].includes(x.type)&&x.config.name).map(x=>x.config.name)];
+for(const f of T[n.type][3]){const l=el('label',LABEL[f],s),o=OPTIONS[f],i=el(o?'select':f=='text'||f=='fields'?'textarea':'input','',l);if(o){for(const[v,t]of o)el('option',t,i).value=v;n.config[f]??=o[0][0]}i.value=n.config[f]||'';i.oninput=()=>{n.config[f]=i.value;save();draw()};
+if(['text','value','fields'].includes(f)){const r=el('div','',s);r.className='row';for(const v of new Set(names))el('button','{'+v+'}',r,()=>{i.setRangeText('{'+v+'}',i.selectionStart,i.selectionEnd,'end');i.oninput()})}}
+const r=el('div','',s);r.className='row';el('button','کپی بلوک',r,()=>{const c={...n,id:'n'+Date.now(),x:n.x+24,y:n.y+70,config:{...n.config}};G.nodes.push(c);save();inspect(c)});el('button','حذف بلوک',r,()=>{G.nodes=G.nodes.filter(x=>x!=n);G.edges=G.edges.filter(e=>e.from!=n.id&&e.to!=n.id);save();close()}).style.color='#f87171'}
+function library(from){const s=sheet(from?'بلوک بعدی':'افزودن بلوک'),find=el('input','',s),box=el('div','',s);find.placeholder='جست‌وجو…';
+const show=()=>{box.innerHTML='';for(const cat in CAT){const items=Object.entries(T).filter(([t,v])=>v[1]==cat&&v[0].includes(find.value)&&!(from&&TRIG.includes(t)));if(!items.length)continue;el('small',cat,box).style.margin='8px 2px 4px';const g=el('div','',box);g.className='grid';for(const[t,v]of items){const b=el('button','',g,()=>add(t,from));icon(t,b);el('span',v[0],b)}}};find.oninput=show;show()}
+function add(type,from){const w=$('wrap'),k=G.nodes.length%4*16;let x=(w.scrollLeft+w.clientWidth/2)/z-W/2+k,y=w.scrollTop/z+40+k;
+if(from){const i=T[from.n.type][2].indexOf(from.port),count=T[from.n.type][2].length;[x,y]=from.at?[from.at[0]-W/2,from.at[1]]:[from.n.x+(i-(count-1)/2)*(W+12),from.n.y+H+56]}
+const n={id:'n'+Date.now(),type,config:{},x:Math.max(8,Math.round(x)),y:Math.max(8,Math.round(y))};G.nodes.push(n);if(from)connect(from.n.id,from.port,n.id);save();inspect(n)}
+function arrange(){const depth={},q=G.nodes.filter(n=>TRIG.includes(n.type)).map(n=>[n.id,0]);for(let i=0;i<q.length&&i<500;i++){const[id,d]=q[i];if(id in depth)continue;depth[id]=d;for(const e of G.edges)if(e.from==id)q.push([e.to,d+1])}
+const used={};for(const n of G.nodes){const d=depth[n.id]??0;used[d]??=0;n.x=16+used[d]++*(W+16);n.y=24+d*104}save();draw();$('wrap').scrollTo(0,0)}
+function test(){close();vars={};records=[];const s=sheet('شبیه‌ساز'),i=el('input','',s);i.value='/start';const log=el('div','');
+const send=async(kind,text)=>{try{const r=await api('/api/simulate','POST',{graph:G,kind,text,variables:vars,records});vars=r.variables;records=r.records;el('p','👤 '+text,log);if(!r.messages.length)el('p','(بدون پاسخ)',log);for(const m of r.messages){el('p','🤖 '+(m.photo?'🖼 '+m.photo+' ':'')+m.text,log);for(const b of m.buttons)el('button',b,log,()=>send('callback',b))}log.lastChild?.scrollIntoView()}catch(e){el('p',e.message,log)}};
 el('button','ارسال آزمایشی',s,()=>send('message',i.value)).className='primary';el('button','شبیه‌سازی عضو جدید',s,()=>send('join',''));s.append(log)}
 function publish(){close();const s=sheet('انتشار'),i=el('input','',s);i.type='password';i.placeholder='توکن ربات از BotFather';const out=el('small','');
 el('button','انتشار ربات',s,async()=>{try{await flush();const r=await api('/api/publish','POST',{token:i.value});i.value='';out.textContent='منتشر شد: @'+r.username}catch(e){out.textContent=e.message}}).className='primary';s.append(out);
 api('/api/versions').then(v=>v.forEach(id=>el('button','بازگشت به نسخهٔ '+id,s,async()=>{try{await api('/api/rollback/'+id,'POST');out.textContent='نسخهٔ '+id+' فعال شد'}catch(e){out.textContent=e.message}}))).catch(e=>out.textContent=e.message)}
-function zoom(d){z=Math.min(1.4,Math.max(.6,z+d));$('canvas').style.zoom=z}
-api('/api/project').then(r=>{G=r.graph;T=r.nodes;last=JSON.stringify(G);draw();$('add').onclick=library;$('test').onclick=test;$('pub').onclick=publish;$('undo').onclick=()=>travel(undo,redo).catch(()=>{});$('redo').onclick=()=>travel(redo,undo).catch(()=>{});$('in').onclick=()=>zoom(.2);$('out').onclick=()=>zoom(-.2);say('آماده')}).catch(e=>say(e.message));
+async function studio(){close();const s=sheet('Data Studio'),find=el('input','',s),list=el('div','',s),t=el('input','',s),f=el('textarea','',s),out=el('small','',s);find.placeholder='جست‌وجو در رکوردها';t.placeholder='نام جدول';f.placeholder='هر خط: نام=مقدار';
+let rows=[];const show=()=>{list.innerHTML='';for(const r of rows){const text=r.table+' | '+Object.entries(r.data).map(([k,v])=>k+': '+v).join('، ');if(!text.includes(find.value))continue;const p=el('p',text+' ',list);el('button','حذف',p,async()=>{if(p.dataset.sure){try{await api('/api/data/'+r._id,'DELETE');await load()}catch(e){out.textContent=e.message}}else{p.dataset.sure=1;out.textContent='برای حذف دوباره لمس کنید'}})}if(!list.firstChild)el('small','رکوردی نیست',list)};
+const load=async()=>{rows=await api('/api/data');show()};find.oninput=show;
+el('button','افزودن رکورد',s,async()=>{try{const data=Object.fromEntries(f.value.split('\n').filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')).trim(),l.slice(l.indexOf('=')+1).trim()]));await api('/api/data','POST',{table:t.value,data});f.value='';await load()}catch(e){out.textContent=e.message}}).className='primary';
+load().catch(e=>out.textContent=e.message)}
+function zoom(d,cx,cy){const w=$('wrap'),old=z;cx??=w.clientWidth/2;cy??=w.clientHeight/2;z=Math.min(1.5,Math.max(.5,z+d));const x=(w.scrollLeft+cx)/old,y=(w.scrollTop+cy)/old;$('canvas').style.transform=`scale(${z})`;$('sizer').style.cssText=`width:${1600*z}px;height:${2000*z}px`;w.scrollTo(x*z-cx,y*z-cy)}
+let pinch;$('wrap').addEventListener('touchmove',e=>{if(e.touches.length!=2)return;e.preventDefault();const[a,b]=e.touches,dist=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),r=$('wrap').getBoundingClientRect();if(pinch)zoom((dist-pinch)/250,(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top);pinch=dist},{passive:false});
+$('wrap').addEventListener('touchend',()=>pinch=0);
+api('/api/project').then(r=>{G=r.graph;T=r.nodes;last=JSON.stringify(G);draw();$('add').onclick=()=>library();$('arr').onclick=arrange;zoom(0,0,0);$('data').onclick=studio;$('test').onclick=test;$('pub').onclick=publish;$('undo').onclick=()=>travel(undo,redo);$('redo').onclick=()=>travel(redo,undo);$('in').onclick=()=>zoom(.2);$('out').onclick=()=>zoom(-.2);say('#4ade80')}).catch(e=>say('#f87171',e.message));
 </script></html>

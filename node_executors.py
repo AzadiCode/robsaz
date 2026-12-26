@@ -99,3 +99,31 @@ def math(node, v, out):
 EXECUTORS = {"video": media, "document": media, "audio": media, "location": location, "edit": edit,
              "delete": delete, "pin": pin, "admin": admin, "keyboard": keyboard, "switch": switch,
              "math": math, "stop": lambda node, v, out: None, "send": send, "photo": photo, "ask": ask, "set": set_, "if": if_}
+
+def fields(text, v):
+    """خط‌به‌خط name=value؛ اول جدا می‌شود بعد متغیرها جایگزین می‌شوند."""
+    pairs = (line.split("=", 1) for line in str(text).splitlines() if "=" in line)
+    return {k.strip()[:40]: render(val.strip(), v)[:1000] for k, val in pairs if k.strip()}
+
+def record(node, v, out, data):
+    kind, c = node["type"], node["config"]
+    table = c["table"].strip()
+    if kind == "rec_add":
+        data.add(table, fields(c["fields"], v))
+        return "next"
+    field, mine = c.get("field", "").strip(), c.get("scope", "mine") != "all"
+    rows = data.find(table, field, render(c.get("value", ""), v), mine)
+    v["count"] = str(len(rows))
+    if not rows:
+        return "missing"
+    if kind == "rec_find":
+        v.update({"r_" + k: val for k, val in rows[0]["data"].items()})
+        v["list"] = "\n".join("، ".join(r["data"].values()) for r in rows[:10])
+    for r in rows:
+        if kind == "rec_update":
+            data.update(r, fields(c["fields"], v))
+        elif kind == "rec_delete":
+            data.delete(r["_id"])
+    return "found"
+
+DATA_NODES = {"rec_add", "rec_find", "rec_update", "rec_delete"}
