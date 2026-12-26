@@ -6,6 +6,8 @@ def matches(node, event):
     c, kind, text = node["config"], event["kind"], event["text"]
     if node["type"] == "callback":
         return kind == "callback" and text == c.get("data", "").strip()
+    if node["type"] == "join":
+        return kind == "join"
     if kind != "message":
         return False
     if node["type"] == "command":

@@ -27,13 +27,20 @@ def process(owner, update):
     saved = store.db.vars.find_one({"_id": key})
     event = {"kind": "callback" if cb else "message", "name": sender.get("first_name", ""),
              "text": cb.get("data", "") if cb else msg.get("text", "")}
+    if joined := (not cb and msg.get("new_chat_members")):
+        event.update(kind="join", name=joined[0].get("first_name", ""))
     out, variables = engine.run(p["live"], event, saved["data"] if saved else {})
     store.db.vars.update_one({"_id": key}, {"$set": {"data": variables}}, upsert=True)
     if cb:
         bot.call("answerCallbackQuery", callback_query_id=cb["id"])
     for m in out:
         extra = {"reply_markup": {"inline_keyboard": [[{"text": b, "callback_data": b}] for b in m["buttons"]]}} if m["buttons"] else {}
-        if "photo" in m:
+        if "method" in m:
+            params = {"chat_id": chat, **m["params"]}
+            if m["target"]:
+                params["message_id"] = msg["message_id"]
+            r = bot.call(m["method"], **params)
+        elif "photo" in m:
             r = bot.call("sendPhoto", chat_id=chat, photo=m["photo"], caption=m["text"], **extra)
         else:
             r = bot.call("sendMessage", chat_id=chat, text=m["text"], **extra)

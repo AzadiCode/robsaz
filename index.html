@@ -26,8 +26,8 @@ header div{flex:1;min-width:0}small{color:#aab1bd;display:block}footer .primary{
 const $=id=>document.getElementById(id),head={'Content-Type':'application/json','X-Init-Data':window.Telegram?.WebApp?.initData||''};
 window.Telegram?.WebApp?.expand();
 let G={nodes:[],edges:[]},T={},sel=null,link=null,vars={},timer,z=1,last,undo=[],redo=[];
-const LABEL={command:'دستور (مثلاً start)',data:'متن دکمه',text:'متن پیام',buttons:'دکمه‌ها (با , جدا کنید)',url:'آدرس عکس (https)',left:'مقدار اول',op:'عملگر',right:'مقدار دوم',name:'نام متغیر',value:'مقدار',kind:'نوع پاسخ'};
-const OPTIONS={op:[['==','برابر'],['!=','نابرابر'],['contains','شامل']],kind:[['text','متن'],['number','عدد']]};
+const LABEL={command:'دستور (مثلاً start)',data:'متن دکمه',text:'متن پیام',buttons:'دکمه‌ها (با , جدا کنید)',url:'آدرس عکس (https)',left:'مقدار اول',op:'عملگر',right:'مقدار دوم',name:'نام متغیر',value:'مقدار',kind:'نوع پاسخ',lat:'عرض جغرافیایی',lon:'طول جغرافیایی',chat:'آیدی عددی مدیر',case1:'حالت ۱',case2:'حالت ۲',case3:'حالت ۳',mathop:'عملیات'};
+const OPTIONS={op:[['==','برابر'],['!=','نابرابر'],['contains','شامل'],['>','بزرگ‌تر'],['<','کوچک‌تر']],mathop:[['+','جمع'],['-','تفریق'],['*','ضرب'],['/','تقسیم']],kind:[['text','متن'],['number','عدد']]};
 const api=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,headers:head,body:b&&JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.detail);return j};
 function el(tag,text,parent,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;parent?.append(e);return e}
 const say=t=>$('status').textContent=t;
@@ -37,9 +37,9 @@ async function travel(from,to){await flush();if(!from.length)return;to.push(last
 function sheet(title){const s=$('sheet');s.innerHTML='';s.hidden=false;const r=el('div','',s);r.className='row';el('button','✕',r,close);el('b',title,r).style.alignSelf='center';return s}
 function close(){$('sheet').hidden=true;sel=link=null;draw()}
 function draw(){document.querySelectorAll('.node').forEach(e=>e.remove());$('svg').innerHTML='';for(const n of G.nodes){const d=el('div','',$('canvas'));d.className='node'+(n==sel?' sel':'');d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';el('b',T[n.type][0],d);el('small',n.config.text||n.config.command||n.config.data||n.config.name||n.config.left||'تنظیم نشده',d);
-for(const port of T[n.type][2])el('button',port=='next'?'اتصال ↓':port=='true'?'بله ↓':'خیر ↓',d,()=>{link={from:n.id,port};say('بلوک مقصد را لمس کنید')});
+for(const port of T[n.type][2])el('button',port=='next'?'اتصال ↓':port=='true'?'بله ↓':port=='false'?'خیر ↓':(port=='else'?'سایر':'حالت '+port)+' ↓',d,()=>{link={from:n.id,port};say('بلوک مقصد را لمس کنید')});
 d.onpointerdown=ev=>{if(ev.target.tagName=='BUTTON')return;
-if(link){if(link.from!=n.id&&!['command','message','callback'].includes(n.type)){G.edges=G.edges.filter(e=>!(e.from==link.from&&e.port==link.port));G.edges.push({...link,to:n.id});save()}link=null;draw();return}
+if(link){if(link.from!=n.id&&!['command','message','callback','join'].includes(n.type)){G.edges=G.edges.filter(e=>!(e.from==link.from&&e.port==link.port));G.edges.push({...link,to:n.id});save()}link=null;draw();return}
 const x=ev.clientX,y=ev.clientY,nx=n.x,ny=n.y;let moved=false;d.setPointerCapture(ev.pointerId);
 d.onpointermove=m=>{if(Math.abs(m.clientX-x)+Math.abs(m.clientY-y)<6&&!moved)return;moved=true;n.x=Math.max(0,nx+(m.clientX-x)/z);n.y=Math.max(0,ny+(m.clientY-y)/z);d.style.left=n.x+'px';d.style.top=n.y+'px';lines()};
 d.onpointerup=()=>{d.onpointermove=null;if(moved)save();else inspect(n)};d.onpointercancel=()=>d.onpointermove=null}}lines()}
@@ -54,7 +54,7 @@ for(const c of['همه',...new Set(Object.values(T).map(v=>v[1]))])el('button',c
 function add(type){const w=$('wrap'),k=G.nodes.length%4*24,n={id:'n'+Date.now(),type,config:{},x:w.scrollLeft/z+40+k,y:w.scrollTop/z+24+k};G.nodes.push(n);save();inspect(n)}
 function test(){close();vars={};const s=sheet('شبیه‌ساز'),i=el('input','',s);i.value='/start';const log=el('div','');
 const send=async(kind,text)=>{try{const r=await api('/api/simulate','POST',{graph:G,kind,text,variables:vars});vars=r.variables;el('p','👤 '+text,log);if(!r.messages.length)el('p','(بدون پاسخ)',log);for(const m of r.messages){el('p','🤖 '+(m.photo?'🖼 '+m.photo+' ':'')+m.text,log);for(const b of m.buttons)el('button',b,log,()=>send('callback',b))}log.lastChild?.scrollIntoView()}catch(e){el('p',e.message,log)}};
-el('button','ارسال آزمایشی',s,()=>send('message',i.value)).className='primary';s.append(log)}
+el('button','ارسال آزمایشی',s,()=>send('message',i.value)).className='primary';el('button','شبیه‌سازی عضو جدید',s,()=>send('join',''));s.append(log)}
 function publish(){close();const s=sheet('انتشار'),i=el('input','',s);i.type='password';i.placeholder='توکن ربات از BotFather';const out=el('small','');
 el('button','انتشار ربات',s,async()=>{try{await flush();const r=await api('/api/publish','POST',{token:i.value});i.value='';out.textContent='منتشر شد: @'+r.username}catch(e){out.textContent=e.message}}).className='primary';s.append(out);
 api('/api/versions').then(v=>v.forEach(id=>el('button','بازگشت به نسخهٔ '+id,s,async()=>{try{await api('/api/rollback/'+id,'POST');out.textContent='نسخهٔ '+id+' فعال شد'}catch(e){out.textContent=e.message}}))).catch(e=>out.textContent=e.message)}
