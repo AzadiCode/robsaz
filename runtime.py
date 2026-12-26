@@ -46,7 +46,7 @@ def process(owner, update):
     if cb:
         bot.call("answerCallbackQuery", callback_query_id=cb["id"])
     for m in out:
-        extra = {"reply_markup": {"inline_keyboard": [[{"text": b, "callback_data": b}] for b in m["buttons"]]}} if m["buttons"] else {}
+        extra = {"reply_markup": {"inline_keyboard": [[{"text": b, "callback_data": d}] for b, d in zip(m["buttons"], m.get("data", m["buttons"]))]}} if m["buttons"] else {}
         if "delay" in m:
             if update.get("hops", 0) < 50:
                 later(owner, {**update, "resume": m["resume"], "hops": update.get("hops", 0) + 1}, m["delay"])
@@ -68,6 +68,8 @@ def process(owner, update):
             r = bot.call("sendMessage", chat_id=chat, text=m["text"], **extra)
         if not r.get("ok"):
             log.error("send failed: %s", r.get("description"))
+            store.db.logs.insert_one({"_id": uuid.uuid4().hex, "owner": owner, "t": time.time(),
+                                      "msg": str(r.get("description"))[:200]})
 
 def work_one():
     item = store.db.queue.find_one_and_update({"status": "new", "run_at": {"$lte": time.time()}}, {"$set": {"status": "run"}})

@@ -29,7 +29,7 @@ def propose(prompt, old):
     spec = {k: {"title": v[0], "ports": v[2], "fields": v[3], "required": v[4]} for k, v in NODES.items()}
     messages = [{"role": "system", "content": "You design Telegram bot workflows. Reply with JSON only: "
                  '{"nodes":[{"id","type","config"}],"edges":[{"from","port","to"}]}. Use only these node types: '
-                 + json.dumps(spec, ensure_ascii=False) + " Keep unchanged nodes and their ids. Variables are written {name}."},
+                 + json.dumps(spec, ensure_ascii=False) + " Connect a button of send/photo/keyboard directly with port b:<button text>. Keep unchanged nodes and their ids. Variables are written {name}."},
                 {"role": "user", "content": "Current: " + json.dumps(old, ensure_ascii=False) + "\nRequest: " + prompt}]
     for _ in range(2):
         reply = ask_model(messages)

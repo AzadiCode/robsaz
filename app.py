@@ -126,6 +126,10 @@ def create_app(database=None, start=True):
                     issues.append("زیرگردش‌کار با این نام وجود ندارد")
         return jsonify(issues)
 
+    @app.get("/api/logs")
+    def logs():
+        return jsonify([x["msg"] for x in store.db.logs.find({"owner": user()}).sort("t", -1).limit(5)])
+
     @app.get("/api/data")
     def data_list():
         return jsonify([{k: r[k] for k in ("_id", "table", "data")} for r in Data(store.db.records, user()).all()[:500]])

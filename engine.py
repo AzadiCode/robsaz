@@ -1,6 +1,6 @@
 """Pure workflow engine shared by Simulator and Runtime."""
 from node_executors import EXECUTORS, DATA_NODES, record
-from validate import validate
+from validate import validate, labels, BUTTON_NODES
 
 def matches(node, event):
     c, kind, text = node["config"], event["kind"], event["text"]
@@ -37,6 +37,13 @@ def run(graph, event, saved, data=None, resume=None, max_steps=200):
         v[c["name"]] = answer
         v.pop("_wait")
         queue = list(links.get((waiting["id"], "next"), []))
+    if queue is None and not resume and "|" in event["text"] and event["kind"] == "callback":
+        nid, _, i = event["text"].rpartition("|")
+        if nid in nodes and i.isdigit() and int(i) < len(labels(nodes[nid])):
+            queue = list(links.get((nid, "b:" + labels(nodes[nid])[int(i)]), []))
+    board = nodes.get(v.get("_kb"))
+    if queue is None and not resume and board and event["kind"] == "message" and event["text"] in labels(board):
+        queue = list(links.get((board["id"], "b:" + event["text"]), [])) or None
     if resume:
         queue = list(links.get((resume, "next"), []))
     if queue is None:
@@ -56,5 +63,11 @@ def run(graph, event, saved, data=None, resume=None, max_steps=200):
             port = record(node, v, out, data) if data else "next"
         else:
             port = execute(node, v, out) if execute else "next"
+        if node["type"] in BUTTON_NODES and out:
+            if node["type"] == "keyboard":
+                v["_kb"] = node["id"]
+            else:
+                out[-1]["data"] = [f"{node['id']}|{i}" if (node["id"], "b:" + b) in links else b
+                                   for i, b in enumerate(out[-1]["buttons"])]
         queue = links.get((node["id"], port), []) + queue
     return out, v

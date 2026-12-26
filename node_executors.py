@@ -82,8 +82,8 @@ def admin(node, v, out):
 def keyboard(node, v, out):
     m = message(node["config"], v)
     rows = [[{"text": b}] for b in m["buttons"]]
-    out.append(action("sendMessage", m["text"] + " ⌨ " + " | ".join(m["buttons"]),
-                      text=m["text"], reply_markup={"keyboard": rows, "resize_keyboard": True}))
+    item = action("sendMessage", m["text"], text=m["text"], reply_markup={"keyboard": rows, "resize_keyboard": True})
+    out.append({**item, "reply_markup": item["params"]["reply_markup"]})
     return "next"
 
 def switch(node, v, out):

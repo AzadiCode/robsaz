@@ -92,4 +92,10 @@ import time
 time.sleep(1.1)
 assert runtime.work_one() and sent[-1][1]["text"] == "late", sent
 assert c.post("/api/check", json=g).json == []
+for kind, event_kind in (("send", "callback"), ("keyboard", "message")):
+    g = flow([cmd, ("m", kind, {"text": "?", "buttons": "A,B"}), ("y", "send", {"text": "picked B"})],
+             [("a", "next", "m"), ("m", "b:B", "y")])
+    out, v = engine.run(g, start, {})
+    press = out[0]["data"][1] if kind == "send" else "B"
+    assert engine.run(g, {"kind": event_kind, "text": press}, v)[0][0]["text"] == "picked B"
 print("ALL OK")
